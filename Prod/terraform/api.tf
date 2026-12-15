@@ -7,7 +7,11 @@ locals {
       sg      = "service"
       timeout = 10
       memory  = 256
-      env     = { PARAM_PREFIX = local.param_prefix }
+      env = {
+        OIDC_ISSUER   = local.issuer
+        OIDC_AUDIENCE = aws_cognito_user_pool_client.web.id
+        OIDC_JWKS     = data.http.jwks.response_body
+      }
     }
     "db-envoy" = {
       handler = "db_envoy.handler"
@@ -28,7 +32,6 @@ locals {
       env = {
         TABLE_NAME = aws_dynamodb_table.data.name
         DOC_BUCKET = aws_s3_bucket.docs.id
-        KMS_KEY_ID = aws_kms_key.data.arn
       }
     }
     "api-mutation" = {
@@ -42,7 +45,6 @@ locals {
         TABLE_NAME = aws_dynamodb_table.data.name
         DOC_BUCKET = aws_s3_bucket.docs.id
         QUEUE_URL  = aws_sqs_queue.cases.url
-        KMS_KEY_ID = aws_kms_key.data.arn
       }
     }
     "api-upload" = {
@@ -55,7 +57,6 @@ locals {
       env = {
         TABLE_NAME = aws_dynamodb_table.data.name
         DOC_BUCKET = aws_s3_bucket.docs.id
-        KMS_KEY_ID = aws_kms_key.data.arn
       }
     }
     "case-consumer" = {
@@ -78,16 +79,8 @@ locals {
   }
 }
 
-resource "aws_cloudwatch_log_group" "lambda" {
-  for_each          = local.functions
-  name              = "/aws/lambda/${local.prefix}-${each.key}"
-  retention_in_days = var.log_retention_days
-}
-
-resource "aws_cloudwatch_log_group" "apigw" {
-  name              = "/aws/apigateway/${local.prefix}"
-  retention_in_days = var.log_retention_days
-}
+# Do not manage log groups in Terraform: lab IAM often denies logs:DeleteLogGroup.
+# Lambda creates default groups on first invoke; API stage omits access_log_settings.
 
 resource "aws_lambda_function" "this" {
   for_each          = local.functions
@@ -116,16 +109,10 @@ resource "aws_lambda_function" "this" {
 
   logging_config {
     log_format = "JSON"
-    log_group  = aws_cloudwatch_log_group.lambda[each.key].name
   }
 
   depends_on = [
-    aws_iam_role_policy.authorizer,
-    aws_iam_role_policy.db_envoy,
-    aws_iam_role_policy.api_read,
-    aws_iam_role_policy.api_mutation,
-    aws_iam_role_policy.api_upload,
-    aws_iam_role_policy.consumer,
+    aws_iam_role_policy_attachment.custom,
     aws_iam_role_policy_attachment.vpc_access,
   ]
 }
@@ -171,11 +158,11 @@ resource "aws_api_gateway_rest_api_policy" "api" {
 }
 
 resource "aws_api_gateway_authorizer" "jwt" {
-  rest_api_id                = aws_api_gateway_rest_api.api.id
-  name                       = "oidc-jwt"
-  type                       = "TOKEN"
-  authorizer_uri             = aws_lambda_function.this["authorizer"].invoke_arn
-  identity_source            = "method.request.header.Authorization"
+  rest_api_id                      = aws_api_gateway_rest_api.api.id
+  name                             = "oidc-jwt"
+  type                             = "TOKEN"
+  authorizer_uri                   = aws_lambda_function.this["authorizer"].invoke_arn
+  identity_source                  = "method.request.header.Authorization"
   authorizer_result_ttl_in_seconds = 300
 }
 
@@ -296,34 +283,12 @@ resource "aws_api_gateway_deployment" "api" {
   depends_on = [aws_api_gateway_integration.this]
 }
 
-resource "aws_api_gateway_account" "this" {
-  cloudwatch_role_arn = aws_iam_role.this["apigw_logs"].arn
-  depends_on          = [aws_iam_role_policy.apigw_logs]
-}
-
+# Skip aws_api_gateway_account: labs often deny iam:PassRole to the APIGW logs role.
 resource "aws_api_gateway_stage" "api" {
-  rest_api_id   = aws_api_gateway_rest_api.api.id
-  deployment_id = aws_api_gateway_deployment.api.id
-  stage_name    = local.stage
+  rest_api_id          = aws_api_gateway_rest_api.api.id
+  deployment_id        = aws_api_gateway_deployment.api.id
+  stage_name           = local.stage
   xray_tracing_enabled = true
-
-  access_log_settings {
-    destination_arn = aws_cloudwatch_log_group.apigw.arn
-    format = jsonencode({
-      requestId      = "$context.requestId"
-      ip             = "$context.identity.sourceIp"
-      caller         = "$context.identity.caller"
-      user           = "$context.identity.user"
-      requestTime    = "$context.requestTime"
-      httpMethod     = "$context.httpMethod"
-      resourcePath   = "$context.resourcePath"
-      status         = "$context.status"
-      protocol       = "$context.protocol"
-      responseLength = "$context.responseLength"
-    })
-  }
-
-  depends_on = [aws_api_gateway_account.this]
 }
 
 resource "aws_api_gateway_method_settings" "all" {
@@ -332,7 +297,7 @@ resource "aws_api_gateway_method_settings" "all" {
   method_path = "*/*"
   settings {
     metrics_enabled        = true
-    logging_level          = "INFO"
+    logging_level          = "OFF"
     data_trace_enabled     = false
     throttling_burst_limit = 100
     throttling_rate_limit  = 50

@@ -33,8 +33,7 @@ resource "aws_dynamodb_table" "data" {
     enabled = true
   }
   server_side_encryption {
-    enabled     = true
-    kms_key_arn = aws_kms_key.data.arn
+    enabled = true
   }
 }
 
@@ -54,10 +53,8 @@ resource "aws_s3_bucket_public_access_block" "docs" {
 resource "aws_s3_bucket_server_side_encryption_configuration" "docs" {
   bucket = aws_s3_bucket.docs.id
   rule {
-    bucket_key_enabled = true
     apply_server_side_encryption_by_default {
-      sse_algorithm     = "aws:kms"
-      kms_master_key_id = aws_kms_key.data.arn
+      sse_algorithm = "AES256"
     }
   }
 }
@@ -118,10 +115,8 @@ resource "aws_s3_bucket_public_access_block" "code" {
 resource "aws_s3_bucket_server_side_encryption_configuration" "code" {
   bucket = aws_s3_bucket.code.id
   rule {
-    bucket_key_enabled = true
     apply_server_side_encryption_by_default {
-      sse_algorithm     = "aws:kms"
-      kms_master_key_id = aws_kms_key.data.arn
+      sse_algorithm = "AES256"
     }
   }
 }
@@ -191,7 +186,8 @@ locals {
 resource "terraform_data" "build" {
   triggers_replace = [local.backend_hash, local.agents_hash, local.frontend_hash]
   provisioner "local-exec" {
-    command = "${var.python} \"${path.module}/../scripts/build.py\""
+    working_dir = path.module
+    command     = "${var.python} ../scripts/build.py"
   }
 }
 
@@ -222,14 +218,14 @@ resource "aws_s3_object" "frontend" {
 resource "aws_sqs_queue" "dlq" {
   name                      = "${local.prefix}-case-analysis-dlq.fifo"
   fifo_queue                = true
-  kms_master_key_id         = aws_kms_key.data.arn
+  sqs_managed_sse_enabled   = true
   message_retention_seconds = 1209600
 }
 
 resource "aws_sqs_queue" "cases" {
   name                       = "${local.prefix}-case-analysis.fifo"
   fifo_queue                 = true
-  kms_master_key_id          = aws_kms_key.data.arn
+  sqs_managed_sse_enabled    = true
   visibility_timeout_seconds = 5400
   redrive_policy = jsonencode({
     deadLetterTargetArn = aws_sqs_queue.dlq.arn

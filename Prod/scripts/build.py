@@ -1,3 +1,4 @@
+import os
 import shutil
 import subprocess
 import sys
@@ -7,6 +8,25 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BUILD = ROOT / "terraform" / ".build"
 TARGETS = {"lambda.zip": ROOT / "backend", "agent.zip": ROOT / "agents"}
+
+
+def find_npm() -> str:
+    for name in ("npm", "npm.cmd"):
+        found = shutil.which(name)
+        if found:
+            return found
+    # Common Windows install locations when PATH was not refreshed after Node setup.
+    for candidate in (
+        Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "nodejs" / "npm.cmd",
+        Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / "nodejs" / "npm.cmd",
+        Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "node" / "npm.cmd",
+    ):
+        if candidate.is_file():
+            return str(candidate)
+    raise SystemExit(
+        "npm not found. Install Node.js 20+ from https://nodejs.org, "
+        "then restart the terminal (or Cursor) so PATH includes npm, and re-run terraform apply."
+    )
 
 
 def build_python_zip(name: str, source: Path) -> None:
@@ -32,9 +52,10 @@ def build_frontend() -> None:
     static_src = frontend / ".next" / "static"
     out_zip = BUILD / "frontend.zip"
     stage = BUILD / "frontend_stage"
+    npm = find_npm()
 
-    subprocess.run("npm install", cwd=frontend, check=True, shell=True)
-    subprocess.run("npm run build", cwd=frontend, check=True, shell=True)
+    subprocess.run([npm, "install"], cwd=frontend, check=True)
+    subprocess.run([npm, "run", "build"], cwd=frontend, check=True)
 
     shutil.rmtree(stage, ignore_errors=True)
     shutil.copytree(standalone, stage)

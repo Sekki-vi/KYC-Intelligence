@@ -19,6 +19,12 @@ provider "aws" {
   }
 }
 
+# Bedrock Guardrails reject bedrock:TagResource in many lab accounts; create them without default_tags.
+provider "aws" {
+  alias  = "notags"
+  region = var.region
+}
+
 variable "region" {
   type    = string
   default = "us-east-1"
@@ -26,7 +32,7 @@ variable "region" {
 
 variable "name" {
   type    = string
-  default = "KYC"
+  default = "kyc"
 }
 
 variable "environment" {
@@ -53,7 +59,7 @@ variable "vpc_cidr" {
 variable "az_ids" {
   description = "Two availability zone ids supported by AgentCore in the region."
   type        = list(string)
-  default     = ["us-east-1-az1", "us-east-1-az2"]
+  default     = ["use1-az1", "use1-az2"]
 }
 
 variable "model_id" {
@@ -72,11 +78,6 @@ variable "frontend_instances" {
   default = 1
 }
 
-variable "log_retention_days" {
-  type    = number
-  default = 30
-}
-
 variable "python" {
   description = "Python executable used to package the Lambda and agent code."
   type        = string
@@ -90,20 +91,12 @@ resource "random_id" "suffix" {
 data "aws_caller_identity" "current" {}
 
 locals {
-  prefix       = "${var.name}-${var.environment}"
-  unique       = "${local.prefix}-${random_id.suffix.hex}"
-  param_prefix = "/${var.name}/${var.environment}"
-  account_id   = data.aws_caller_identity.current.account_id
-  stage        = "prod"
+  # Lowercase required for Cognito domain and S3 bucket names.
+  prefix     = lower("${var.name}-${var.environment}")
+  unique     = lower("${local.prefix}-${random_id.suffix.hex}")
+  account_id = data.aws_caller_identity.current.account_id
+  stage      = "prod"
 }
 
-resource "aws_kms_key" "data" {
-  description             = "${local.prefix} data encryption"
-  enable_key_rotation     = true
-  deletion_window_in_days = 7
-}
-
-resource "aws_kms_alias" "data" {
-  name          = "alias/${local.prefix}"
-  target_key_id = aws_kms_key.data.id
-}
+# Customer-managed KMS keys are omitted: lab IAM often denies kms:ScheduleKeyDeletion.
+# Resources use AWS-managed encryption (AES256 / service defaults) instead.

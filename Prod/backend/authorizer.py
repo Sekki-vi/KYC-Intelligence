@@ -5,19 +5,21 @@ import json
 import os
 import time
 
-import boto3
-
-PREFIX = os.environ["PARAM_PREFIX"]
+# Lab IAM often denies ssm:DeleteParameter; OIDC config is passed as env vars instead.
+OIDC_ISSUER = os.environ["OIDC_ISSUER"]
+OIDC_AUDIENCE = os.environ["OIDC_AUDIENCE"]
+OIDC_JWKS = os.environ["OIDC_JWKS"]
 SHA256_DIGEST_INFO = bytes.fromhex("3031300d060960864801650304020105000420")
 _config = None
 
 def config():
     global _config
     if _config is None:
-        names = [f"{PREFIX}/oidc/{n}" for n in ("issuer", "audience", "jwks")]
-        params = boto3.client("ssm").get_parameters(Names=names, WithDecryption=True)["Parameters"]
-        values = {p["Name"].rsplit("/", 1)[1]: p["Value"] for p in params}
-        _config = {"issuer": values["issuer"], "audience": values["audience"], "keys": json.loads(values["jwks"])["keys"]}
+        _config = {
+            "issuer": OIDC_ISSUER,
+            "audience": OIDC_AUDIENCE,
+            "keys": json.loads(OIDC_JWKS)["keys"],
+        }
     return _config
 
 def b64d(value):
@@ -62,7 +64,7 @@ def policy(effect, arn, context=None):
         "context": context or {}
     }
 
-def handler(event,context):
+def handler(event, context):
     token = event.get("authorizationToken", "")
     token = token[7:] if token.lower().startswith("bearer ") else token
     try:

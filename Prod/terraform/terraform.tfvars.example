@@ -1,5 +1,6 @@
 region      = "us-east-1"
 admin_email = "you@example.com"
-# domain    = "kyc.internal"
-# name      = "KYC"
-# environment = "prod"
+name        = "kyc"
+environment = "prod"
+az_ids      = ["use1-az1", "use1-az2"]
+# domain    = "kai.internal"

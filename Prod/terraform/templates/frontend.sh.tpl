@@ -10,8 +10,7 @@ rm -rf /opt/kyc/*
 unzip -qo /tmp/frontend.zip -d /opt/kyc
 
 secret=$(aws secretsmanager get-secret-value --secret-id ${secret_id} --query SecretString --output text)
-api_host=$(aws ssm get-parameter --name ${api_host_param} --query Parameter.Value --output text)
-echo "$secret" | python3 -c "import json,sys; c=json.load(sys.stdin); c['apiHost']='$api_host'; c['stage']='${stage}'; json.dump(c, open('/opt/kyc/config.json','w'))"
+echo "$secret" > /opt/kyc/config.json
 
 cat > /etc/systemd/system/kyc.service << 'UNIT'
 [Unit]

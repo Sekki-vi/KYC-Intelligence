@@ -14,6 +14,7 @@ locals {
 }
 
 resource "aws_bedrock_guardrail" "this" {
+  provider                  = aws.notags
   name                      = "${local.prefix}-guardrail"
   blocked_input_messaging   = "This request was blocked by the content policy."
   blocked_outputs_messaging = "This request was blocked by the content policy."
@@ -45,6 +46,7 @@ resource "aws_bedrock_guardrail" "this" {
 }
 
 resource "aws_bedrock_guardrail_version" "this" {
+  provider      = aws.notags
   guardrail_arn = aws_bedrock_guardrail.this.guardrail_arn
 }
 
@@ -82,7 +84,7 @@ resource "aws_bedrockagentcore_agent_runtime" "specialist" {
 
   environment_variables = merge(local.agent_base_env, { AGENT_ROLE = each.key })
 
-  depends_on = [aws_iam_role_policy.agentcore, aws_vpc_endpoint.interface, aws_vpc_endpoint.gateway]
+  depends_on = [aws_iam_role_policy_attachment.custom["agentcore"], aws_vpc_endpoint.interface, aws_vpc_endpoint.gateway]
 }
 
 resource "aws_bedrockagentcore_agent_runtime" "orchestrator" {
@@ -121,5 +123,5 @@ resource "aws_bedrockagentcore_agent_runtime" "orchestrator" {
     SPECIALIST_ARNS = jsonencode({ for k, r in aws_bedrockagentcore_agent_runtime.specialist : k => r.agent_runtime_arn })
   })
 
-  depends_on = [aws_iam_role_policy.agentcore, aws_vpc_endpoint.interface, aws_vpc_endpoint.gateway]
+  depends_on = [aws_iam_role_policy_attachment.custom["agentcore"], aws_vpc_endpoint.interface, aws_vpc_endpoint.gateway]
 }

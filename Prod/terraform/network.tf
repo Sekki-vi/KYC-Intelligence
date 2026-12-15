@@ -6,9 +6,10 @@ locals {
     }
   ]...)
   tier_subnets = { for tier in local.tiers : tier => [for k, s in aws_subnet.this : s.id if local.subnets[k].tier == tier] }
+  # Omit kms (no CMK). Keep ecr.* for AgentCore runtime image pulls.
   interface_endpoints = [
     "execute-api", "secretsmanager", "ssm", "ssmmessages", "ec2messages", "sqs", "logs",
-    "kms", "ecr.api", "ecr.dkr", "bedrock-runtime", "bedrock-agentcore"
+    "ecr.api", "ecr.dkr", "bedrock-runtime", "bedrock-agentcore"
   ]
 }
 
@@ -20,11 +21,11 @@ resource "aws_vpc" "this" {
 }
 
 resource "aws_subnet" "this" {
-  for_each            = local.subnets
-  vpc_id              = aws_vpc.this.id
-  cidr_block          = each.value.cidr
+  for_each             = local.subnets
+  vpc_id               = aws_vpc.this.id
+  cidr_block           = each.value.cidr
   availability_zone_id = each.value.az
-  tags                = { Name = "${local.prefix}-${each.key}", Tier = each.value.tier }
+  tags                 = { Name = "${local.prefix}-${each.key}", Tier = each.value.tier }
 }
 
 resource "aws_route_table" "private" {
@@ -118,11 +119,11 @@ resource "aws_security_group" "service" {
   name_prefix = "${local.prefix}-service-"
   vpc_id      = aws_vpc.this.id
   egress {
-    description     = "HTTPS to VPC interface endpoints and gateway endpoints"
-    from_port       = 443
-    to_port         = 443
-    protocol        = "tcp"
-    cidr_blocks     = [var.vpc_cidr]
+    description = "HTTPS to VPC interface endpoints and gateway endpoints"
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
+    cidr_blocks = [var.vpc_cidr]
     prefix_list_ids = [
       aws_vpc_endpoint.gateway["s3"].prefix_list_id,
       aws_vpc_endpoint.gateway["dynamodb"].prefix_list_id
@@ -137,11 +138,11 @@ resource "aws_security_group" "data" {
   name_prefix = "${local.prefix}-data-"
   vpc_id      = aws_vpc.this.id
   egress {
-    description     = "HTTPS to VPC interface endpoints and gateway endpoints"
-    from_port       = 443
-    to_port         = 443
-    protocol        = "tcp"
-    cidr_blocks     = [var.vpc_cidr]
+    description = "HTTPS to VPC interface endpoints and gateway endpoints"
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
+    cidr_blocks = [var.vpc_cidr]
     prefix_list_ids = [
       aws_vpc_endpoint.gateway["s3"].prefix_list_id,
       aws_vpc_endpoint.gateway["dynamodb"].prefix_list_id
@@ -156,10 +157,10 @@ resource "aws_security_group" "ai" {
   name_prefix = "${local.prefix}-ai-"
   vpc_id      = aws_vpc.this.id
   egress {
-    from_port       = 443
-    to_port         = 443
-    protocol        = "tcp"
-    cidr_blocks     = [var.vpc_cidr]
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
+    cidr_blocks = [var.vpc_cidr]
     prefix_list_ids = [
       aws_vpc_endpoint.gateway["s3"].prefix_list_id,
       aws_vpc_endpoint.gateway["dynamodb"].prefix_list_id
