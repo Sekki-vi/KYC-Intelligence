@@ -23,8 +23,16 @@ resource "aws_cognito_user_pool_client" "web" {
     allowed_oauth_flows_user_pool_client = true
     allowed_oauth_scopes = ["openid", "email"]
     supported_identity_providers = ["COGNITO"]
-    callback_urls = ["https://${var.domain}", "http://localhost:8080"]
-    logout_urls = ["https://${var.domain}", "http://localhost:8080"]
+    callback_urls = [
+        "https://${var.domain}/auth/callback",
+        "https://localhost:8080/auth/callback",
+        "http://localhost:8080/auth/callback",
+    ]
+    logout_urls = [
+        "https://${var.domain}",
+        "https://localhost:8080",
+        "http://localhost:8080",
+    ]
 }
 
 resource "aws_cognito_user" "admin" {
@@ -57,9 +65,10 @@ resource "aws_ssm_parameter" "audience" {
 }
 
 resource "aws_ssm_parameter" "jwks" {
-    name = "${local.param_prefix}/oidc/jwks"
-    type = "String"
-    value = data.http.jwks.response_body
+    name   = "${local.param_prefix}/oidc/jwks"
+    type   = "SecureString"
+    key_id = aws_kms_key.data.id
+    value  = data.http.jwks.response_body
 }
 
 resource "aws_secretsmanager_secret" "app" {

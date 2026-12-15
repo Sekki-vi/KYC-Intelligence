@@ -1,2 +1,9 @@
-Prod/terraform/templates
-Prod/architecture/
+Prod/terraform/.build/
+Prod/terraform/.terraform/
+Prod/terraform/*.tfstate*
+Prod/terraform/terraform.tfvars
+Prod/frontend/node_modules/
+Prod/frontend/.next/
+*.pyc
+__pycache__/
+.venv/

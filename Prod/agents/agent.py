@@ -9,6 +9,7 @@ from boto3.dynamodb.conditions import Key
 
 ROLE = os.environ["AGENT_ROLE"]
 MODEL_ID = os.environ["MODEL_ID"]
+MODEL_TEMPERATURE = float(os.environ.get("MODEL_TEMPERATURE", "0"))
 BUCKET = os.environ["DOC_BUCKET"]
 GUARDRAIL = {"guardrailIdentifier": os.environ["GUARDRAIL_ID"], "guardrailVersion": os.environ["GUARDRAIL_VERSION"]}
 
@@ -51,6 +52,9 @@ SPECIALISTS = {
 def now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
+def gsi1_keys(email, updated_at, case_id):
+    return {"gsi1pk": f"ANALYST#{email}", "gsi1sk": f"UPDATED#{updated_at}#{case_id}"}
+
 def parse_json(text):
     start, end = text.find("{"), text.rfind("}")
     if start < 0 or end < start:
@@ -61,7 +65,7 @@ def converse(content):
     res = bedrock.converse(
         modelId=MODEL_ID,
         messages=[{"role": "user", "content": content}],
-        inferenceConfig={"maxTokens": 4096, "temperature": 0},
+        inferenceConfig={"maxTokens": 4096, "temperature": MODEL_TEMPERATURE},
         guardrailConfig=GUARDRAIL,
     )
     return parse_json(res["output"]["message"]["content"][0]["text"])
@@ -123,13 +127,23 @@ def orchestrate(case_id):
             "missing_documents": missing,
             "specialists": {n: r.get("summary", "") for n, r in results.items()}
         }
-        case.update(status="review_ready", report=json.dumps(report))
+        ts = now()
+        case.update(
+            status="review_ready",
+            report=json.dumps(report),
+            updated_at=ts,
+            **gsi1_keys(case.get("analyst", "unknown"), ts, case_id),
+        )
     except Exception as e:
-        case.update(status="failed", report=json.dumps({"summary": f"Analysis failed: {e}", "findings": []}))
-        case["updated_at"] = now()
+        ts = now()
+        case.update(
+            status="failed",
+            report=json.dumps({"summary": f"Analysis failed: {e}", "findings": []}),
+            updated_at=ts,
+            **gsi1_keys(case.get("analyst", "unknown"), ts, case_id),
+        )
         table.put_item(Item=case)
         raise
-    case["updated_at"] = now()
     table.put_item(Item=case)
 
 def invoke(payload):

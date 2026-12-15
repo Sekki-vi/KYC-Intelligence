@@ -1,9 +1,10 @@
 import base64
 import binascii
 
-from common import BUCKET, CONTENT_TYPES, delete_doc, get_case, handle, new_id, now, s3, table
+from common import BUCKET, CONTENT_TYPES, KMS_KEY_ID, delete_doc, get_case, handle, new_id, now, s3, table
 
-def routes(method, parts, body, user):
+
+def routes(method, parts, body, user, event):
     if len(parts) < 3 or parts[2] != "documents" or not get_case(parts[1]):
         return 404, {"error": "not found"}
     case_id = parts[1]
@@ -19,10 +20,25 @@ def routes(method, parts, body, user):
             return 400, {"error": "file is empty"}
         doc_id = new_id()
         key = f"cases/{case_id}/{doc_id}"
-        s3.put_object(Bucket=BUCKET, Key=key, Body=data, ContentType=ctype, ServerSideEncryption="aws:kms")
+        put_args = {
+            "Bucket": BUCKET,
+            "Key": key,
+            "Body": data,
+            "ContentType": ctype,
+            "ServerSideEncryption": "aws:kms",
+        }
+        if KMS_KEY_ID:
+            put_args["SSEKMSKeyId"] = KMS_KEY_ID
+        s3.put_object(**put_args)
         doc = {
-            "pk": f"CASE#{case_id}", "sk": doc_id, "id": doc_id, "name": name, "content_type": ctype,
-            "key": key, "status": "uploaded", "created_at": now()
+            "pk": f"CASE#{case_id}",
+            "sk": doc_id,
+            "id": doc_id,
+            "name": name,
+            "content_type": ctype,
+            "key": key,
+            "status": "uploaded",
+            "created_at": now(),
         }
         table.put_item(Item=doc)
         return 201, {"id": doc_id, "name": name, "status": "uploaded"}
@@ -34,5 +50,6 @@ def routes(method, parts, body, user):
         return 200, {}
     return 404, {"error": "not found"}
 
-def handler(event,context):
-    return handle(event, routes )
+
+def handler(event, context):
+    return handle(event, routes)

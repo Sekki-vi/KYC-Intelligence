@@ -7,6 +7,7 @@ locals {
     TABLE_NAME         = aws_dynamodb_table.data.name
     DOC_BUCKET         = aws_s3_bucket.docs.id
     MODEL_ID           = var.model_id
+    MODEL_TEMPERATURE  = "0"
     GUARDRAIL_ID       = aws_bedrock_guardrail.this.guardrail_id
     GUARDRAIL_VERSION  = aws_bedrock_guardrail_version.this.version
   }

@@ -15,7 +15,7 @@ def config():
     global _config
     if _config is None:
         names = [f"{PREFIX}/oidc/{n}" for n in ("issuer", "audience", "jwks")]
-        params = boto3.client("ssm").get_parameters(Names=names)["Parameters"]
+        params = boto3.client("ssm").get_parameters(Names=names, WithDecryption=True)["Parameters"]
         values = {p["Name"].rsplit("/", 1)[1]: p["Value"] for p in params}
         _config = {"issuer": values["issuer"], "audience": values["audience"], "keys": json.loads(values["jwks"])["keys"]}
     return _config

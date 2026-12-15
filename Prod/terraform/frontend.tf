@@ -22,11 +22,19 @@ resource "aws_acm_certificate" "alb" {
 }
 
 resource "aws_lb" "this" {
-    name = local.prefix
-    internal = true
+    name               = local.prefix
+    internal           = true
     load_balancer_type = "application"
-    subnets = local.tier_subnets["alb"]
-    security_groups = [aws_security_group.alb.id]
+    subnets            = local.tier_subnets["alb"]
+    security_groups    = [aws_security_group.alb.id]
+
+    access_logs {
+        bucket  = aws_s3_bucket.alb_logs.id
+        prefix  = "alb"
+        enabled = true
+    }
+
+    depends_on = [aws_s3_bucket_policy.alb_logs]
 }
 
 resource "aws_lb_target_group" "app" {
