@@ -1,6 +1,5 @@
 import json
 import os
-import re
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
@@ -25,28 +24,28 @@ FORMATS = {
     "image/png": ("image", "png"),
     "image/jpeg": ("image", "jpeg"),
 }
-DOC_TYPES = ["W9", "W8BEN_E", "OWNERSHIP_CERTIFICATION", "FORMATION_DOCUMENT", "KYC_QUESTIONAIRE", "OTHER"]
+DOC_TYPES = ["W9", "W8BEN_E", "OWNERSHIP_CERTIFICATION", "FORMATION_DOCUMENT", "KYC_QUESTIONNAIRE", "OTHER"]
 
 EXTRACT_PROMPT = f"""
-You are a KYC analyst. CLassify the attached document and extract its key fields.
+You are a KYC analyst. Classify the attached document and extract its key fields.
 Return only JSON: {{"doc_type": one of {DOC_TYPES}, "fields": {{"<field_name>": "<value>"}}, "issues": ["<problem>"]}}.
 Use snake_case field names (legal_name, tin, address, entity_type, signature_present, signature_date, form_version,
 beneficial_owners as a list of objects with name, ownership_pct, address, dob). Use null for blank fields.
 List in "issues" any missing signatures, blank required fields, outdated form versions or illegible content.
 """
 
-OUTPUT_FORMAT = f"""
+OUTPUT_FORMAT = """
 Return only JSON: {"summary": "<1-2 sentences>", "findings": [{"area": "<area>",
 "severity": "high|medium|low", "message": "<finding>", "document": "<file name or null>"}],
 "missing_documents": ["<document>"]}
 """
 
 SPECIALISTS = {
-    "kycq": ("A", "kycq", "Review the KYC questionaire: every question answered, answers internally consistent and consistent with the other documents. Flag blank or contradictory answers. If no questionaire was uploaded list KYC_QUESTIONAIRE as missing."),
-    "classification": ("A", "classification", "Propose the most likely NAICS code and the three best-fit GICS sectors for the entity from its documents, and flag when the business activity is unclear or inconsistent btween documents. Put the proposed codes in summary."),
+    "kycq": ("A", "kycq", "Review the KYC questionnaire: every question answered, answers internally consistent and consistent with the other documents. Flag blank or contradictory answers. If no questionnaire was uploaded list KYC_QUESTIONNAIRE as missing."),
+    "classification": ("A", "classification", "Propose the most likely NAICS code and the three best-fit GICS sectors for the entity from its documents, and flag when the business activity is unclear or inconsistent between documents. Put the proposed codes in summary."),
     "ownership": ("B", "ownership", "Check ownership: every beneficial owner with 25% or more ownership or control is identified with name, date of birth and address; percentages add up and are plausible; flag owners that are themselves entities. If no ownership or formation document was uploaded list it as missing."),
     "tax": ("B", "tax", "Validate tax documentation: W-9 must be Rev. March 2024, W-8BEN-E Rev. October 2021; name and TIN present; signature and date present; exempt payee and FATCA codes valid for the entity type. If no tax form was uploaded list W9 or W8BEN_E as missing."),
-    "fincen": ("B", "fincen", "Check FinCEN customer due diligence readiness: legal name, entity typ, address, TIN and the beneficial owner and control person details required for a CDD certification. Flag gaps.")
+    "fincen": ("B", "fincen", "Check FinCEN customer due diligence readiness: legal name, entity type, address, TIN and the beneficial owner and control person details required for a CDD certification. Flag gaps.")
 }
 
 def now():
@@ -70,7 +69,7 @@ def converse(content):
 def specialist(payload):
     _, area, instructions = SPECIALISTS[ROLE]
     prompt = (
-        f"You are the {ROLE} specialist for a KYC onbaording case. {instructions}\n"
+        f"You are the {ROLE} specialist for a KYC onboarding case. {instructions}\n"
         f"Use case \"{area}\" for every finding. {OUTPUT_FORMAT}\n\n"
         f"Client: {payload['client_name']}\nDocuments:\n{json.dumps(payload['documents'])}"
     )
@@ -82,20 +81,20 @@ def extract(doc):
     block = (
         {"document": {"format": fmt, "name": f"doc-{doc['id'][:8]}", "source": {"bytes": body}}}
         if kind == "document"
-        else { "image": {"format": fmt, "source": {"bytes": body}}}
+        else {"image": {"format": fmt, "source": {"bytes": body}}}
     )
     try:
         extraction, status = converse([block, {"text": EXTRACT_PROMPT}]), "extracted"
     except Exception as e:
         extraction, status = {"error": str(e)}, "failed"
     doc["extraction"], doc["status"] = json.dumps(extraction), status
-    table.put_items(Item=doc)
+    table.put_item(Item=doc)
     return {"file": doc["name"], "status": status, **extraction}
 
 def call_specialist(name, payload):
     res = agentcore.invoke_agent_runtime(
         agentRuntimeArn=json.loads(os.environ["SPECIALIST_ARNS"])[name],
-        runtimeSessionId=f"{payload['case_id']}-{name}-{uuid.uuid().hex}",
+        runtimeSessionId=f"{payload['case_id']}-{name}-{uuid.uuid4().hex}",
         payload=json.dumps(payload).encode()
     )
     try:
@@ -113,8 +112,8 @@ def orchestrate(case_id):
             results = {}
             for stage in ("A", "B"):
                 names = [n for n, spec in SPECIALISTS.items() if spec[0] == stage]
-                results.update(pool.map(lambda n: call_specialist(n, payload), names))
-        findings = [f for r in results.values() for m in r.get("findings", [])]
+                results.update(dict(pool.map(lambda n: call_specialist(n, payload), names)))
+        findings = [f for r in results.values() for f in r.get("findings", [])]
         missing = sorted({m for r in results.values() for m in r.get("missing_documents", [])})
         high = sum(f.get("severity") == "high" for f in findings)
         report = {

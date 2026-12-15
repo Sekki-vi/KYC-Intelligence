@@ -35,7 +35,7 @@ variable "environment" {
 }
 
 variable "admin_email" {
-  description = "Email of the first user; Cogito emails a temporary password here"
+  description = "Email of the first user; Cognito emails a temporary password here"
   type        = string
 }
 

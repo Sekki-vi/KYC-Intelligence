@@ -18,7 +18,7 @@ def build(name, source):
     )
     for file in source.glob("*.py"):
         shutil.copy(file, stage)
-    with zipfile.Zipfile(BUILD / name, "w", zipfile.ZIP_DEFLATED) as zf:
+    with zipfile.ZipFile(BUILD / name, "w", zipfile.ZIP_DEFLATED) as zf:
         for file in sorted(stage.rglob("*")):
             if file.is_file() and "__pycache__" not in file.parts:
                 zf.write(file, file.relative_to(stage))

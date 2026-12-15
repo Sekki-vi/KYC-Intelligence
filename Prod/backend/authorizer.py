@@ -45,7 +45,7 @@ def validate(token):
         raise ValueError("unsupported key")
     if not rs256_valid(f"{header_b64}.{payload_b64}".encode(), b64d(sig_b64), jwk):
         raise ValueError("bad signature")
-    if claims.get("iss") != cdg["issuer"] or claims.get("aud") != cfg["audience"]:
+    if claims.get("iss") != cfg["issuer"] or claims.get("aud") != cfg["audience"]:
         raise ValueError("wrong issuer or audience")
     if claims.get("token_use") != "id" or claims.get("exp", 0) < time.time():
         raise ValueError("expired or wrong token type")

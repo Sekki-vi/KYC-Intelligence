@@ -14,7 +14,8 @@ def routes(method,parts,body,user):
         if not doc:
             return 404, {"error": "document not found"}
         url = s3.generate_presigned_url("get_object", Params={"Bucket": BUCKET, "Key": doc["key"]}, ExpiresIn=300)
-        return 404, {"error": "not found"}
+        return 200, {"url": url}
+    return 404, {"error": "not found"}
 
 def handler(event, context):
     return handle(event, routes)

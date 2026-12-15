@@ -52,7 +52,7 @@ def delete_doc(doc):
     table.delete_item(Key={"pk": doc["pk"], "sk": doc["sk"]})
 
 def handle(event, routes):
-    parts = [p for p in event["path"].spliot("/") if p][1:]
+    parts = [p for p in event["path"].split("/") if p][1:]
     user = (event["requestContext"].get("authorizer") or {}).get("email", "unknown")
     raw = event.get("body") or "{}"
     if event.get("isBase64Encoded"):

@@ -9,11 +9,11 @@ locals {
             env = { TABLE_NAME = aws_dynamodb_table.data.name }
         }
         "api-read" = {
-            handler = "Api_read.handler", role = "business", tier = "service", timeout = 30, memory = 256
+            handler = "api_read.handler", role = "business", tier = "service", timeout = 30, memory = 256
             env = { TABLE_NAME = aws_dynamodb_table.data.name, DOC_BUCKET = aws_s3_bucket.docs.id }
         }
-        "api_mutation" = {
-            handler = "api_mutation.ahandler", role = "business", tier = "service", timeout = 30, memory = 256
+        "api-mutation" = {
+            handler = "api_mutation.handler", role = "business", tier = "service", timeout = 30, memory = 256
             env = {
                 TABLE_NAME = aws_dynamodb_table.data.name, DOC_BUCKET = aws_s3_bucket.docs.id
                 QUEUE_URL = aws_sqs_queue.cases.url
@@ -47,7 +47,7 @@ resource "aws_lambda_function" "this" {
     handler = each.value.handler
     s3_bucket = aws_s3_bucket.code.id
     s3_key = aws_s3_object.lambda.key
-    s3_object_version = aws._s3_object.lambda.version_id
+    s3_object_version = aws_s3_object.lambda.version_id
     timeout = each.value.timeout
     memory_size = each.value.memory
 
@@ -56,7 +56,7 @@ resource "aws_lambda_function" "this" {
     }
 
     vpc_config {
-        subnet_ids = locals.tier_subnets[each.value.tier]
+        subnet_ids = local.tier_subnets[each.value.tier]
         security_group_ids = [aws_security_group.service.id]
     }
 
@@ -136,7 +136,7 @@ resource "aws_api_gateway_resource" "client" {
 
 resource "aws_api_gateway_resource" "cases" {
     rest_api_id = aws_api_gateway_rest_api.api.id
-    parent_id = aws_api_gateway_resource.client.id
+    parent_id = aws_api_gateway_resource.api.id
     path_part = "cases"
 }
 
@@ -179,13 +179,13 @@ locals {
         clients_create = { resource = "clients", method = "POST", fn = "db-envoy"}
         clients_delete = { resource = "clients", method = "DELETE", fn = "db-envoy"}
         cases_list = { resource = "cases", method = "GET", fn = "api-read"}
-        cases_create = { resource = "cases", method = "POST", fn = "api_mutation"}
+        cases_create = { resource = "cases", method = "POST", fn = "api-mutation"}
         case_get = { resource = "case", method = "GET", fn = "api-read"}
-        case_delete = { resource = "case", method = "DELETE", fn = "api_mutation"}
-        case_analyze = { resource = "analyze", method = "POST", fn = "api_mutation"}
+        case_delete = { resource = "case", method = "DELETE", fn = "api-mutation"}
+        case_analyze = { resource = "analyze", method = "POST", fn = "api-mutation"}
         doc_upload = { resource = "documents", method = "POST", fn = "api-upload"}
         doc_get = { resource = "document", method = "GET", fn = "api-read"}
-        doc_delete = { resource = "document", method = "DELETE", fn = "api_upload"}
+        doc_delete = { resource = "document", method = "DELETE", fn = "api-upload"}
     }
 }
 

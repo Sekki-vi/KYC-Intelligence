@@ -102,10 +102,10 @@ resource "aws_launch_template" "app" {
             kms_key_id = aws_kms_key.data.arn
         }
     }
-     user_data = base64encode(tmeplatefile("${path.module}/templates/frontend.sh.tpl", {
+     user_data = base64encode(templatefile("${path.module}/templates/frontend.sh.tpl", {
         region = var.region
         code_bucket = aws_s3_bucket.code.id
-        secret_id = aws_secretmanager_secret.app.id
+        secret_id = aws_secretsmanager_secret.app.id
         api_host_param = aws_ssm_parameter.api_host.name
         stage = local.stage
         revision = local.frontend_hash
@@ -149,7 +149,7 @@ resource "aws_kms_key_policy" "data" {
     policy = jsonencode({
         Version = "2012-10-17"
         Statement = [
-            { Sid = "Admin", Effect = "Allow", Principal = { AWS = "arn:aws:iam::${local.account_id}: root" }, Action = "kms:*", Resource = "*" },
+            { Sid = "Admin", Effect = "Allow", Principal = { AWS = "arn:aws:iam::${local.account_id}:root" }, Action = "kms:*", Resource = "*" },
             {
                 Sid = "autoScalingEbs"
                 Effect = "Allow"

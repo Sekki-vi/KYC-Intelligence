@@ -1,12 +1,12 @@
 locals {
     kms_actions = ["kms:Decrypt", "kms:Encrypt", "kms:GenerateDataKey"]
-    runtime_arn = "arn:aws:bedrock-agentcore:$bedrock-agentcore:${var.region}:${local.account_id}:runtime/*"
+    runtime_arn = "arn:aws:bedrock-agentcore:${var.region}:${local.account_id}:runtime/*"
     roles = {
         authorizer = "lambda.amazonaws.com"
         business = "lambda.amazonaws.com"
         consumer = "lambda.amazonaws.com"
         agentcore = "bedrock-agentcore.amazonaws.com"
-        ac2 = "ec2.amazonaws.com"
+        ec2 = "ec2.amazonaws.com"
     }
 }
 
@@ -25,10 +25,10 @@ resource "aws_iam_role" "this" {
     })
 }
 
-resource "aws_iam_role_olicy_attachment" "vpc_access" {
+resource "aws_iam_role_policy_attachment" "vpc_access" {
     for_each = toset(["authorizer", "business", "consumer"])
     role = aws_iam_role.this[each.key].name
-    policy_arn = "arn:aws:iam:aws:policy/service-role/AWSLambdaVPCAccessExecutionRole"
+    policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole"
 }
 
 resource "aws_iam_role_policy_attachment" "ssm_core" {
@@ -82,7 +82,7 @@ resource "aws_iam_role_policy" "consumer" {
             },
             {
                 Effect = "Allow"
-                Action = ["dyanamodb:GetItem", "dynamodb:PutItem"]
+                Action = ["dynamodb:GetItem", "dynamodb:PutItem"]
                 Resource = aws_dynamodb_table.data.arn
             },
             { Effect = "Allow", Action = ["bedrock-agentcore:InvokeAgentRuntime"], Resource = local.runtime_arn },
@@ -98,12 +98,12 @@ resource "aws_iam_role_policy" "agentcore" {
         Statement = [
             {
                 Effect = "Allow"
-                Action = ["dyanamodb:GetItem", "dynamodb:PutItem", "dynamodb:Query"]
+                Action = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:Query"]
                 Resource = aws_dynamodb_table.data.arn
             },
             { Effect = "Allow", Action = ["s3:GetObject"], Resource = "${aws_s3_bucket.docs.arn}/*" },
             { Effect = "Allow", Action = ["s3:GetObject", "s3:GetObjectVersion"], Resource = "${aws_s3_bucket.code.arn}/agent.zip" },
-            { Effedct = "Allow", Action = local.kms_actions, Resource = aws_kms_key.data.arn },
+            { Effect = "Allow", Action = local.kms_actions, Resource = aws_kms_key.data.arn },
             {
                 Effect = "Allow"
                 Action = ["bedrock:InvokeModel", "bedrock:Converse"]
@@ -131,7 +131,7 @@ resource "aws_iam_role_policy" "ec2" {
         Statement = [
             { Effect = "Allow", Action = ["secretsmanager:GetSecretValue"], Resource = aws_secretsmanager_secret.app.arn },
             { Effect = "Allow", Action = ["kms:Decrypt"], Resource = aws_kms_key.data.arn },
-            { Effect = "Allow", Action = ["ssm:GetParameter"], Resource = aws_smm_parameter.api_host.arn },
+            { Effect = "Allow", Action = ["ssm:GetParameter"], Resource = aws_ssm_parameter.api_host.arn },
             { Effect = "Allow", Action = ["s3:GetObject"], Resource = "${aws_s3_bucket.code.arn}/frontend/*" },
             { Effect = "Allow", Action = ["s3:ListBucket"], Resource = aws_s3_bucket.code.arn },
         ]

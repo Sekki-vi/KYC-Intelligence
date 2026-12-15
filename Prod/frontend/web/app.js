@@ -92,7 +92,7 @@ async function casePage(id) {
         ${c.documents.map((d) => `<tr><td>${esc(d.name)}</td><td>${badge(d.status)}</td><td>${esc(d.extraction?.doc_type)}</td>
          <td><a href="#" data-open="${d.id}">View</a> <a href="#" data-rm="${d.id}">Remove</a></td></tr>
          ${d.extraction ? `<tr><td colspan="4"><pre>${esc(JSON.stringify(d.extraction.fields ?? d.extraction, null, 2))}</pre></td></tr>` : ""}`).join("")}</table>
-        <p><input type="file" id="file" multiple accept=".pdf,.png,.jpg,.jpeg,.text,.docx">
+        <p><input type="file" id="file" multiple accept=".pdf,.png,.jpg,.jpeg,.txt,.docx">
         <button id="analyze">Analyze documents</button> <span class="error" id="err"></span></p></div>
         ${r ? `<div class="card"><h2>Review</h2><p>${esc(r.summary)}</p>
          <table>${(r.findings || []).map((f) => `<tr><td>${badge(f.severity)}</td><td>${esc(f.message)}</td></tr>`).join("")}</table>
@@ -100,8 +100,8 @@ async function casePage(id) {
          ${r.missing_documents?.length ? `<p><b>Missing:</b> ${r.missing_documents.map(esc).join(", ")}</p>` : ""}</div>` : ""}`;
     const fail = (e) => (app.querySelector("#err").textContent = e.message);
     app.querySelector("#del").onclick = async () => { if (confirm("Delete this case?")) { await api("DELETE", `/api/cases/${id}`); location.hash = "#/"; } };
-    app.querySelectorAll("[data-rm]").forEach((a) => (a.onclick = async (e) => { e.preventDefault(); await api("DELETE", `/api/cases/${id}/document/${a.dataset.rm}`); casePage(id); }));
-    app.querySelectorAll("[data-open]").forEach((a) => (a.onclick = async (e) => { e.preventDefault(); window.open((await api("GET", `/api/cases/${id}/document/${a.dataset.open}`)).url); }));
+    app.querySelectorAll("[data-rm]").forEach((a) => (a.onclick = async (e) => { e.preventDefault(); await api("DELETE", `/api/cases/${id}/documents/${a.dataset.rm}`); casePage(id); }));
+    app.querySelectorAll("[data-open]").forEach((a) => (a.onclick = async (e) => { e.preventDefault(); window.open((await api("GET", `/api/cases/${id}/documents/${a.dataset.open}`)).url); }));
     app.querySelector("#file").onchange = async (e) => {
         try {
             for (const file of e.target.files) {

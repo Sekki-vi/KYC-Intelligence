@@ -59,7 +59,11 @@ resource "aws_ssm_parameter" "audience" {
 resource "aws_ssm_parameter" "jwks" {
     name = "${local.param_prefix}/oidc/jwks"
     type = "String"
-    value = data.http.jwks.response_bofy
+    value = data.http.jwks.response_body
+}
+
+resource "aws_secretsmanager_secret" "app" {
+    name = "${local.prefix}-app"
 }
 
 resource "aws_ssm_parameter" "api_host" {

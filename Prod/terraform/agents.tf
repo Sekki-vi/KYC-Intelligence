@@ -49,7 +49,7 @@ resource "aws_bedrock_guardrail_version" "this" {
 
 resource "aws_bedrockagentcore_agent_runtime" "specialist" {
   for_each           = toset(local.specialists)
-  agent_runtime_name = "${local.agent_name}_${each_key}"
+  agent_runtime_name = "${local.agent_name}_${each.key}"
   description        = "KYC ${each.key} specialist agent"
   role_arn           = aws_iam_role.this["agentcore"].arn
 

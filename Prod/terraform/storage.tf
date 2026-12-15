@@ -40,7 +40,7 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "docs" {
         bucket_key_enabled = true
         apply_server_side_encryption_by_default {
             sse_algorithm = "aws:kms"
-            kms_master_key_id = aws_kms_key.docs.arn
+            kms_master_key_id = aws_kms_key.data.arn
         }
     }
 }
@@ -116,9 +116,9 @@ resource "aws_s3_bucket_versioning" "code" {
 }
 
 locals {
-    backend_hash = sha1(join("", [for f in fileset("${path.module}/../backend", "*.py") : fileset("${path.module}/../backend/${f}")]))
-    agents_hash = sha1(join("", [for f in fileset("${path.module}/../agents", "*.py") : fileset("${path.module}/../agents/${f}")]))
-    frontend_hash = sha1(join("", [for f in fileset("${path.module}/../frontend", "**") : fileset("${path.module}/../frontend/${f}")]))
+    backend_hash = sha1(join("", [for f in fileset("${path.module}/../backend", "*.py") : filesha1("${path.module}/../backend/${f}")]))
+    agents_hash = sha1(join("", [for f in fileset("${path.module}/../agents", "*.py") : filesha1("${path.module}/../agents/${f}")]))
+    frontend_hash = sha1(join("", [for f in fileset("${path.module}/../frontend", "**") : filesha1("${path.module}/../frontend/${f}")]))
 }
 
 resource "terraform_data" "build" {
@@ -131,7 +131,7 @@ resource "terraform_data" "build" {
 resource "aws_s3_object" "lambda" {
     bucket = aws_s3_bucket.code.id
     key = "lambda.zip"
-    source = "${path.module}/../build/lambda.zip"
+    source = "${path.module}/.build/lambda.zip"
     source_hash = local.backend_hash
     depends_on = [terraform_data.build, aws_s3_bucket_versioning.code]
 }

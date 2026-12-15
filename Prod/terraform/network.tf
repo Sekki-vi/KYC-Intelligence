@@ -5,7 +5,7 @@ locals {
             for ai, az in var.az_ids : "${tier}-${ai}" => { tier = tier, az = az, cidr = cidrsubnet(var.vpc_cidr, 8, ti * 10 + ai) }
         }
     ]...)
-    tier_subnets = { for tier in local.tiers : tier => [for k, s in aws_subnets.this : s.id if local.subnets[k].tier == tier] }
+    tier_subnets = { for tier in local.tiers : tier => [for k, s in aws_subnet.this : s.id if local.subnets[k].tier == tier] }
     interface_endpoints = [
         "execute-api", "secretsmanager", "ssm", "ssmmessages", "ec2messages", "sqs", "logs",
         "bedrock-runtime", "bedrock-agentcore"
@@ -63,7 +63,7 @@ resource "aws_security_group" "endpoints" {
 
 resource "aws_vpc_endpoint" "interface" {
     for_each = toset(local.interface_endpoints)
-    vpc_id = aws_vpc.this.identity_source
+    vpc_id = aws_vpc.this.id
     service_name = "com.amazonaws.${var.region}.${each.key}"
     vpc_endpoint_type = "Interface"
     subnet_ids = local.tier_subnets["service"]

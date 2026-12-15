@@ -8,7 +8,7 @@ from common import case_docs, delete_doc, get_case, handle, new_id, now, table
 sqs = boto3.client("sqs")
 QUEUE_URL = os.environ["QUEUE_URL"]
 
-def routs(method, parts, body, user):
+def routes(method, parts, body, user):
     if method == "POST" and len(parts) == 1:
         client = table.get_item(Key={"pk": "CLIENT", "sk": body.get("client_id", "")}).get("Item")
         if not client or not body.get("name", "").strip():
@@ -34,12 +34,12 @@ def routs(method, parts, body, user):
         if case["status"] == "processing":
             return 409, {"error": "analysis already running"}
         if not case_docs(case_id):
-            return 400, {"error": "upload at leadt one document first"}
+            return 400, {"error": "upload at least one document first"}
         case.update(status="processing", updated_at=now())
         table.put_item(Item=case)
         sqs.send_message(
             QueueUrl=QUEUE_URL, MessageBody=json.dumps({"case_id": case_id}),
-            MessageGroupId=case_id, MessageDuplicationId=new_id()
+            MessageGroupId=case_id, MessageDeduplicationId=new_id()
         )
         return 202, {"status": "processing"}
     return 404, {"error": "not found"}
